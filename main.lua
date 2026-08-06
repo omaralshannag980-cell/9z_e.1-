@@ -1,287 +1,259 @@
--- // AntiAFK Script by ترفكسا | User: 9z_e.1 \\ --
--- // مُحسَّن مع الحماية + عداد FPS + زر مضاد فلينق \\ --
+-- سكربت التتبع المتطور (بالصورة والقائمة) By omarshannag1234
 
--- =====================================================
--- [1] 🔒 الحماية بكلمة مرور (تظهر عند بدء التشغيل)
--- =====================================================
-local function showPasswordPrompt()
-    local ScreenGui = Instance.new("ScreenGui")
-    local Frame = Instance.new("Frame")
-    local Label = Instance.new("TextLabel")
-    local Box = Instance.new("TextBox")
-    local Confirm = Instance.new("TextButton")
-    
-    ScreenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
-    Frame.Size = UDim2.new(0, 300, 0, 150)
-    Frame.Position = UDim2.new(0.5, -150, 0.5, -75)
-    Frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-    Frame.BorderSizePixel = 2
-    Frame.BorderColor3 = Color3.fromRGB(255, 0, 0)
-    Frame.Parent = ScreenGui
-    
-    Label.Size = UDim2.new(0, 280, 0, 30)
-    Label.Position = UDim2.new(0, 10, 0, 10)
-    Label.BackgroundTransparency = 1
-    Label.Text = "🔑 أدخل كلمة المرور:"
-    Label.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Label.TextSize = 18
-    Label.Font = Enum.Font.GothamBold
-    Label.Parent = Frame
-    
-    Box.Size = UDim2.new(0, 260, 0, 35)
-    Box.Position = UDim2.new(0, 20, 0, 50)
-    Box.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-    Box.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Box.Text = ""
-    Box.PlaceholderText = "اكتب الرقم السري..."
-    Box.Font = Enum.Font.Gotham
-    Box.TextSize = 16
-    Box.Parent = Frame
-    
-    Confirm.Size = UDim2.new(0, 100, 0, 35)
-    Confirm.Position = UDim2.new(0.5, -50, 0, 100)
-    Confirm.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
-    Confirm.TextColor3 = Color3.fromRGB(255, 255, 255)
-    Confirm.Text = "تأكيد"
-    Confirm.Font = Enum.Font.GothamBold
-    Confirm.TextSize = 16
-    Confirm.Parent = Frame
-    
-    local passed = false
-    Confirm.MouseButton1Click:Connect(function()
-        if Box.Text == "1234" then -- غير "1234" إلى كلمة السر التي تريدها
-            passed = true
-            ScreenGui:Destroy()
-        else
-            Box.Text = "❌ خطأ!"
-            Box.TextColor3 = Color3.fromRGB(255, 0, 0)
-            task.wait(1)
-            Box.Text = ""
-            Box.TextColor3 = Color3.fromRGB(255, 255, 255)
-        end
-    end)
-    
-    -- منع إغلاقها بدون كلمة مرور
-    repeat task.wait() until passed == true or ScreenGui.Parent == nil
-    if not passed then return false end
-    return true
-end
-
-if not showPasswordPrompt() then
-    return -- لو أغلقت النافذة بدون كتابة، يوقف السكربت
-end
-
--- =====================================================
--- [2] الخدمات والمتغيرات الأساسية
--- =====================================================
-local VirtualUser = game:GetService("VirtualUser")
 local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
 local RunService = game:GetService("RunService")
-local Stats = game:GetService("Stats") -- لجلب الـ Ping
-local plr = Players.LocalPlayer
+local HttpService = game:GetService("HttpService") -- للتعامل مع التواريخ
 
-local startTime = tick()
-local running = true
-local gui = nil
-local antiLagActive = false -- حالة مضاد الفلينق
+-- ===== واجهة المستخدم =====
+local gui = Instance.new("ScreenGui")
+gui.Name = "TrackerProGUI"
+gui.ResetOnSpawn = false
+gui.Parent = LocalPlayer:WaitForChild("PlayerGui")
 
--- متغيرات حساب الـ FPS
-local frameCount = 0
-local fpsDisplay = 0
-local lastTime = tick()
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 380, 0, 480) -- ارتفاع أطول عشان القائمة
+mainFrame.Position = UDim2.new(0.5, -190, 0, 15)
+mainFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
+mainFrame.BackgroundTransparency = 0.15
+mainFrame.BorderSizePixel = 1
+mainFrame.BorderColor3 = Color3.fromRGB(200, 200, 200)
+mainFrame.Parent = gui
 
--- =====================================================
--- [3] إنشاء الواجهة الرئيسية (بتوسيع الطول)
--- =====================================================
-gui = Instance.new("ScreenGui")
-gui.Name = "AntiAFK_GUI_Pro"
-gui.Parent = plr.PlayerGui
+-- ===== الصف العلوي (البحث والأزرار) =====
+local topRow = Instance.new("Frame")
+topRow.Size = UDim2.new(1, -10, 0, 40)
+topRow.Position = UDim2.new(0, 5, 0, 5)
+topRow.BackgroundTransparency = 1
+topRow.Parent = mainFrame
 
-local frame = Instance.new("Frame")
-frame.Size = UDim2.new(0, 320, 0, 200) -- زودنا الطول عشان المكان
-frame.Position = UDim2.new(0.5, -160, 0.5, -100)
-frame.BackgroundColor3 = Color3.fromRGB(160, 0, 0)
-frame.BorderSizePixel = 2
-frame.BorderColor3 = Color3.fromRGB(255, 255, 255)
-frame.BackgroundTransparency = 0
-frame.Active = true
-frame.Draggable = true
-frame.Parent = gui
+-- زر O (أسود)
+local btnO = Instance.new("TextButton")
+btnO.Size = UDim2.new(0, 40, 0, 40)
+btnO.Position = UDim2.new(0, 0, 0, 0)
+btnO.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+btnO.Text = "O"
+btnO.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnO.TextScaled = true
+btnO.Font = Enum.Font.GothamBold
+btnO.Parent = topRow
 
--- العنوان
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(0, 150, 0, 30)
-title.Position = UDim2.new(0, 10, 0, 10)
-title.BackgroundTransparency = 1
-title.Text = "by ترفكسا"
-title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.TextSize = 18
-title.Font = Enum.Font.GothamBold
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Parent = frame
+-- حقل البحث
+local searchBox = Instance.new("TextBox")
+searchBox.Size = UDim2.new(0, 150, 0, 40)
+searchBox.Position = UDim2.new(0, 45, 0, 0)
+searchBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+searchBox.BackgroundTransparency = 0.2
+searchBox.Text = ""
+searchBox.PlaceholderText = "3 أحرف..."
+searchBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+searchBox.TextScaled = true
+searchBox.Font = Enum.Font.Gotham
+searchBox.Parent = topRow
 
--- زر النسخ
-local btn = Instance.new("TextButton")
-btn.Size = UDim2.new(0, 90, 0, 28)
-btn.Position = UDim2.new(1, -100, 0, 10)
-btn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
-btn.BorderSizePixel = 1
-btn.BorderColor3 = Color3.fromRGB(255, 255, 255)
-btn.Text = "9z_e.1"
-btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-btn.TextSize = 14
-btn.Font = Enum.Font.Gotham
-btn.Parent = frame
+-- زر تسجيل (أحمر)
+local btnRecord = Instance.new("TextButton")
+btnRecord.Size = UDim2.new(0, 80, 0, 40)
+btnRecord.Position = UDim2.new(1, -85, 0, 0)
+btnRecord.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+btnRecord.Text = "تسجيل"
+btnRecord.TextColor3 = Color3.fromRGB(255, 255, 255)
+btnRecord.TextScaled = true
+btnRecord.Font = Enum.Font.GothamBold
+btnRecord.Parent = topRow
 
--- عداد الوقت
-local timer = Instance.new("TextLabel")
-timer.Size = UDim2.new(0, 300, 0, 25)
-timer.Position = UDim2.new(0, 10, 0, 45)
-timer.BackgroundTransparency = 1
-timer.Text = "الوقت: 0 ثانية"
-timer.TextColor3 = Color3.fromRGB(255, 255, 255)
-timer.TextSize = 16
-timer.Font = Enum.Font.GothamBold
-timer.TextXAlignment = Enum.TextXAlignment.Left
-timer.Parent = frame
+-- ===== منطقة عرض بيانات اللاعب الحالي (الصورة + الاسم + الوقت) =====
+local playerDisplay = Instance.New("Frame")
+playerDisplay.Size = UDim2.new(1, -10, 0, 70)
+playerDisplay.Position = UDim2.new(0, 5, 0, 50)
+playerDisplay.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+playerDisplay.BackgroundTransparency = 0.3
+playerDisplay.BorderSizePixel = 0
+playerDisplay.Parent = mainFrame
 
--- ⭐ عداد FPS (الجديد)
-local fpsLabel = Instance.new("TextLabel")
-fpsLabel.Size = UDim2.new(0, 300, 0, 25)
-fpsLabel.Position = UDim2.new(0, 10, 0, 72)
-fpsLabel.BackgroundTransparency = 1
-fpsLabel.Text = "🎮 FPS: 0"
-fpsLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-fpsLabel.TextSize = 16
-fpsLabel.Font = Enum.Font.GothamBold
-fpsLabel.TextXAlignment = Enum.TextXAlignment.Left
-fpsLabel.Parent = frame
+-- صورة اللاعب (وجهه)
+local avatarImage = Instance.new("ImageLabel")
+avatarImage.Size = UDim2.new(0, 60, 0, 60)
+avatarImage.Position = UDim2.new(0, 5, 0, 5)
+avatarImage.BackgroundTransparency = 1
+avatarImage.Image = "rbxassetid://0" -- تظهر بعد البحث
+avatarImage.Parent = playerDisplay
 
--- ⭐ عداد Ping (بديل درجة الحرارة لأنها غير مدعومة في Roblox)
-local pingLabel = Instance.new("TextLabel")
-pingLabel.Size = UDim2.new(0, 300, 0, 25)
-pingLabel.Position = UDim2.new(0, 10, 0, 99)
-pingLabel.BackgroundTransparency = 1
-pingLabel.Text = "🌐 Ping: -- مللي"
-pingLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
-pingLabel.TextSize = 16
-pingLabel.Font = Enum.Font.GothamBold
-pingLabel.TextXAlignment = Enum.TextXAlignment.Left
-pingLabel.Parent = frame
+-- اسم اللاعب
+local playerNameLabel = Instance.new("TextLabel")
+playerNameLabel.Size = UDim2.new(0, 200, 0, 30)
+playerNameLabel.Position = UDim2.new(0, 70, 0, 5)
+playerNameLabel.BackgroundTransparency = 1
+playerNameLabel.Text = "إنتظر البحث..."
+playerNameLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+playerNameLabel.TextXAlignment = Enum.TextXAlignment.Left
+playerNameLabel.TextScaled = true
+playerNameLabel.Font = Enum.Font.GothamBold
+playerNameLabel.Parent = playerDisplay
 
--- ⭐ زر "مضاد فلينق" (تبديل ON / OFF)
-local antiLagBtn = Instance.new("TextButton")
-antiLagBtn.Size = UDim2.new(0, 160, 0, 35)
-antiLagBtn.Position = UDim2.new(0, 10, 0, 135)
-antiLagBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-antiLagBtn.BorderSizePixel = 2
-antiLagBtn.BorderColor3 = Color3.fromRGB(255, 255, 255)
-antiLagBtn.Text = "❌ مضاد فلينق: OFF"
-antiLagBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-antiLagBtn.TextSize = 15
-antiLagBtn.Font = Enum.Font.GothamBold
-antiLagBtn.Parent = frame
+-- حالة الدخول/الخروج والوقت (جنب بعض)
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Size = UDim2.new(0, 250, 0, 25)
+statusLabel.Position = UDim2.new(0, 70, 0, 38)
+statusLabel.BackgroundTransparency = 1
+statusLabel.Text = "دخول: 0  |  خروج: 0  |  الوقت: 00:00"
+statusLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+statusLabel.TextXAlignment = Enum.TextXAlignment.Left
+statusLabel.TextScaled = true
+statusLabel.Font = Enum.Font.Gotham
+statusLabel.Parent = playerDisplay
 
--- =====================================================
--- [4] وظائف الأزرار
--- =====================================================
--- زر النسخ
-btn.MouseButton1Click:Connect(function()
-    local clip = setclipboard or toClipboard or function() end
-    local success = pcall(function()
-        clip("9z_e.1")
+-- ===== قائمة السجل (التاريخ) =====
+local logFrame = Instance.new("ScrollingFrame")
+logFrame.Size = UDim2.new(1, -10, 0, 300)
+logFrame.Position = UDim2.new(0, 5, 0, 130)
+logFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+logFrame.BackgroundTransparency = 0.2
+logFrame.BorderSizePixel = 1
+logFrame.BorderColor3 = Color3.fromRGB(100, 100, 100)
+logFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+logFrame.ScrollBarThickness = 4
+logFrame.Parent = mainFrame
+
+-- عنوان القائمة
+local logTitle = Instance.new("TextLabel")
+logTitle.Size = UDim2.new(1, 0, 0, 25)
+logTitle.BackgroundTransparency = 1
+logTitle.Text = "📋 سجل الدخول والخروج"
+logTitle.TextColor3 = Color3.fromRGB(255, 255, 0)
+logTitle.TextScaled = true
+logTitle.Font = Enum.Font.GothamBold
+logTitle.Parent = logFrame
+
+-- ===== متغيرات التتبع =====
+local trackedPlayer = nil
+local isRecording = false
+local startTick = 0
+local elapsedSeconds = 0
+local isPlayerExited = false
+local logEntries = {} -- لتخزين عناصر القائمة
+
+-- ===== دالة جلب صورة اللاعب =====
+local function getPlayerAvatar(userId)
+    local success, imageUrl = pcall(function()
+        return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size420x420)
     end)
-    if success then
-        btn.Text = "✅ تم!"
-        task.wait(1)
-        btn.Text = "9z_e.1"
-    else
-        btn.Text = "❌ خطأ!"
-        task.wait(1)
-        btn.Text = "9z_e.1"
+    if success and imageUrl then
+        return imageUrl
     end
-end)
+    return "rbxassetid://0"
+end
 
--- زر مضاد الفلينق (Toggle)
-antiLagBtn.MouseButton1Click:Connect(function()
-    antiLagActive = not antiLagActive -- قلب الحالة
-    
-    if antiLagActive then
-        antiLagBtn.Text = "🟢 مضاد فلينق: ON"
-        antiLagBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 0) -- أخضر
-        -- هنا ضع كود تقليل التأخير (مثلاً: تعطيل المؤثرات البصرية، أو رفع أولوية الشبكة وهمياً)
-        -- مثال: تعطيل الـ Shadows إذا كان المدعوم
-        -- game:GetService("Lighting").GlobalShadows = false
-    else
-        antiLagBtn.Text = "❌ مضاد فلينق: OFF"
-        antiLagBtn.BackgroundColor3 = Color3.fromRGB(40, 40, 40) -- رمادي
-        -- إعادة تفعيل المؤثرات
-        -- game:GetService("Lighting").GlobalShadows = true
-    end
-end)
-
--- =====================================================
--- [5] نظام AntiAFK + تحديث الوقت + FPS + Ping
--- =====================================================
-VirtualUser:CaptureController()
-VirtualUser:ClickButton2(Vector2.new())
-
-spawn(function()
-    while running do
-        task.wait(1) -- كل ثانية
-        
-        -- [أ] تحديث الوقت المنقضي
-        local elapsed = math.floor(tick() - startTime)
-        timer.Text = "⏱️ الوقت: " .. elapsed .. " ثانية"
-        
-        -- [ب] كل 60 ثانية نضغط زر منع الخمول
-        if elapsed % 60 == 0 then
-            VirtualUser:ClickButton2(Vector2.new())
-        end
-        
-        -- [ج] تحديث الـ Ping (من إحصائيات Roblox)
-        local ping = Stats:FindFirstChild("Data") and Stats.Data:FindFirstChild("Ping")
-        if ping then
-            local currentPing = math.floor(ping.Value * 1000) -- تحويل إلى مللي
-            pingLabel.Text = "🌐 Ping: " .. currentPing .. " مللي"
-        else
-            pingLabel.Text = "🌐 Ping: -- مللي"
+-- ===== دالة البحث عن لاعب بأول 3 حروف =====
+local function searchPlayer(query)
+    if string.len(query) < 3 then return nil end
+    local lowerQuery = string.lower(query)
+    for _, player in pairs(Players:GetPlayers()) do
+        if string.sub(string.lower(player.Name), 1, 3) == lowerQuery then
+            return player
         end
     end
+    return nil
+end
+
+-- ===== دالة إضافة سجل جديد للقائمة =====
+local function addLogEntry(playerName, entryTime, exitTime)
+    local entry = Instance.new("TextLabel")
+    entry.Size = UDim2.new(1, -5, 0, 20)
+    entry.BackgroundTransparency = 1
+    entry.Text = string.format("🟢 %s  |  دخول: %s  |  خروج: %s", playerName, entryTime, exitTime or "لم يخرج")
+    entry.TextColor3 = Color3.fromRGB(220, 220, 220)
+    entry.TextXAlignment = Enum.TextXAlignment.Left
+    entry.TextScaled = true
+    entry.Font = Enum.Font.Gotham
+    entry.Parent = logFrame
+
+    -- تحديث حجم القائمة
+    local count = #logFrame:GetChildren()
+    logFrame.CanvasSize = UDim2.new(0, 0, 0, count * 22)
+    table.insert(logEntries, entry)
+end
+
+-- ===== حدث خروج اللاعب =====
+local function onPlayerRemoving(player)
+    if player == trackedPlayer and isRecording then
+        isPlayerExited = true
+        isRecording = false
+        local exitTime = os.date("%H:%M:%S")
+        -- تحديث النص العلوي
+        statusLabel.Text = "دخول: 1  |  خروج: 1  |  الوقت: " .. string.format("%02d:%02d", math.floor(elapsedSeconds/60), elapsedSeconds%60)
+        -- إضافة السجل مع وقت الخروج
+        local entryTime = os.date("%H:%M:%S", startTick)
+        addLogEntry(player.Name .. " (" .. player.DisplayName .. ")", entryTime, exitTime)
+        trackedPlayer = nil
+        btnRecord.Text = "تسجيل"
+    end
+end
+Players.PlayerRemoving:Connect(onPlayerRemoving)
+
+-- ===== تحديث الوقت كل نص ثانية =====
+coroutine.wrap(function()
+    while wait(0.3) do
+        if isRecording and trackedPlayer and not isPlayerExited then
+            elapsedSeconds = math.floor(tick() - startTick)
+            local mins = math.floor(elapsedSeconds / 60)
+            local secs = elapsedSeconds % 60
+            statusLabel.Text = string.format("دخول: 1  |  خروج: 0  |  الوقت: %02d:%02d", mins, secs)
+        end
+    end
+end)()
+
+-- ===== زر التسجيل =====
+btnRecord.MouseButton1Click:Connect(function()
+    local query = searchBox.Text
+    if string.len(query) < 3 then
+        searchBox.PlaceholderText = "أدخل 3 حروف!"
+        return
+    end
+
+    local found = searchPlayer(query)
+    if not found then
+        searchBox.PlaceholderText = "مافي لاعب!"
+        return
+    end
+
+    -- حفظ البيانات
+    trackedPlayer = found
+    isRecording = true
+    isPlayerExited = false
+    startTick = tick()
+    elapsedSeconds = 0
+
+    -- جلب الصورة وعرضها (دالة غير متزامنة)
+    coroutine.wrap(function()
+        local imgUrl = getPlayerAvatar(found.UserId)
+        avatarImage.Image = imgUrl
+    end)()
+
+    -- تحديث النصوص
+    playerNameLabel.Text = found.Name .. " (" .. found.DisplayName .. ")"
+    statusLabel.Text = "دخول: 1  |  خروج: 0  |  الوقت: 00:00"
+    btnRecord.Text = "جاري..."
+    searchBox.PlaceholderText = "متتبع: " .. found.Name
 end)
 
--- حساب الـ FPS الحقيقي باستخدام RenderStepped (دقة عالية)
-RunService.RenderStepped:Connect(function(deltaTime)
-    frameCount = frameCount + 1
-    local now = tick()
-    if now - lastTime >= 1 then
-        fpsDisplay = frameCount
-        frameCount = 0
-        lastTime = now
-        fpsLabel.Text = "🎮 FPS: " .. fpsDisplay
+-- ===== زر O (مسح ووقف) =====
+btnO.MouseButton1Click:Connect(function()
+    searchBox.Text = ""
+    searchBox.PlaceholderText = "3 أحرف..."
+    if isRecording then
+        isRecording = false
+        btnRecord.Text = "تسجيل"
+        -- لو كان الشخص لسه داخل وما طلع، نسجله كخروج يدوي
+        if trackedPlayer and not isPlayerExited then
+            local entryTime = os.date("%H:%M:%S", startTick)
+            addLogEntry(trackedPlayer.Name .. " (" .. trackedPlayer.DisplayName .. ")", entryTime, "تم الإلغاء")
+            trackedPlayer = nil
+            playerNameLabel.Text = "إنتظر البحث..."
+            avatarImage.Image = "rbxassetid://0"
+            statusLabel.Text = "دخول: 0  |  خروج: 0  |  الوقت: 00:00"
+        end
     end
 end)
 
--- =====================================================
--- [6] إيقاف آمن عند الخروج
--- =====================================================
-gui.AncestryChanged:Connect(function()
-    if not gui.Parent then
-        running = false
-        print("✅ تم إيقاف AntiAFK Script.")
-    end
-end)
-
--- =====================================================
--- 🔐 حماية إضافية: تشفير الكود (للحماية من القراءة)
--- =====================================================
--- بما أنك تريد حماية كودك من الآخرين، استخدم هذه الطريقة:
--- 1. اذهب إلى موقع تحويل لوا إلى Base64 (مثل: base64encode.org)
--- 2. حول هذا الكود بالكامل إلى نص مشفر.
--- 3. ضعه داخل loadstring(game:HttpGet("رابط_السكريبت")) لكن الأسهل:
---    استخدم الأمر التالي في الإكسكيوتور لتشفير السكربت الحالي:
---    writefile("AntiAFK_Encrypted.lua", game:GetObjects("rbxassetid://...") ... ) 
---    ولكن الطريقة العملية الآن: ضع هذا الكود في ملف وشفّره بأي أداة Lua Obfuscator.
-
--- تنبيه: درحة حرارة الجهاز لا يمكن قراءتها في Roblox Lua لأسباب أمنية،
--- لذلك استبدلتها بـ Ping الذي يفيد في نفس السياق.
+-- تنبيه: إذا غادر اللاعب أثناء التسجيل، يتم التسجيل تلقائياً في القائمة عن طريق الحدث أعلاه
